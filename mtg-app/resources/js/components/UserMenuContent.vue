@@ -3,7 +3,7 @@ import UserInfo from '@/components/UserInfo.vue';
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import type { User } from '@/types';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Ban, Folder, LogOut, Settings, RefreshCw } from 'lucide-vue-next';
+import { Ban, Folder, LogOut, Settings, RefreshCw } from '@lucide/vue';
 import { callWithErrorHandling, computed } from 'vue';
 
 interface Props {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
-import { BookText } from 'lucide-vue-next';
+import { BookText } from '@lucide/vue';
 </script>
 
 <template>

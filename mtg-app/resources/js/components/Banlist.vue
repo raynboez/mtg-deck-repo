@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted, nextTick, computed, Component } from 'vue';
 import card_back from '../../assets/card-back.png';
 import { createPopper } from '@popperjs/core';
-import { RefreshCw, CircleAlert, Sword, Lightbulb, Target, Swords} from 'lucide-vue-next';
+import { RefreshCw, CircleAlert, Sword, Lightbulb, Target, Swords} from '@lucide/vue';
 import axios from 'axios';
 
 import AddCardModal from './AddCardModal.vue'; 

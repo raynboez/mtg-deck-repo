@@ -5,9 +5,10 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\DeckController;
 use App\Http\Controllers\ArmyController;
+use App\Http\Controllers\CalendarController;
 
 Route::get('/', function () {
-    return Inertia::render('Stats');
+    return Inertia::render('Home');
 })->middleware(['auth', 'verified'])->name('home');
 
 Route::get('deck_import', function () {
@@ -21,6 +22,18 @@ Route::get('warhammer/army_import', function () {
 Route::get('stats', function () {
     return Inertia::render('Stats');
 })->middleware(['auth', 'verified'])->name('stats');
+
+Route::get('tools/calendar', [CalendarController::class, 'index'])
+    ->middleware(['auth', 'verified'])->name('tools.calendar');
+Route::redirect('calendar', '/tools/calendar')->middleware(['auth', 'verified']);
+
+Route::middleware(['auth', 'verified'])->prefix('calendar')->name('calendar.')->group(function () {
+    Route::put('/availability', [CalendarController::class, 'saveAvailability'])->name('availability.save');
+    Route::delete('/availability', [CalendarController::class, 'clearAvailability'])->name('availability.clear');
+    Route::post('/events', [CalendarController::class, 'saveEvent'])->name('events.save');
+    Route::put('/events/{event}', [CalendarController::class, 'updateEvent'])->name('events.update');
+    Route::delete('/events/{event}', [CalendarController::class, 'deleteEvent'])->name('events.delete');
+});
 
 Route::get('warhammer/stats', function () {
     return Inertia::render('WarhammerStats');

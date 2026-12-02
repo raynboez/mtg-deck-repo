@@ -60,4 +60,14 @@ class User extends Authenticatable
 	{
         return $this->hasMany(MatchParticipant::class);
     }
+
+    public function calendarAvailability()
+    {
+        return $this->hasMany(CalendarAvailability::class, 'user_id', 'user_id');
+    }
+
+    public function calendarEvents()
+    {
+        return $this->hasMany(CalendarEvent::class, 'created_by', 'user_id');
+    }
 }

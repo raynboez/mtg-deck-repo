@@ -5,7 +5,7 @@ import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarGroup, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem, User, Deck } from '@/types';
 import { Link } from '@inertiajs/vue3';
-import { BookOpen, Folder, LayoutGrid, ChevronRight} from 'lucide-vue-next';
+import { BookOpen, Folder, LayoutGrid, ChevronRight, House } from '@lucide/vue';
 import AppLogo from './ImportDeckButton.vue';
 import axios from 'axios';
 import Separator from './ui/separator/Separator.vue';
@@ -213,6 +213,14 @@ const footerNavItems: NavItem[] = [
         </SidebarContent>
 
         <SidebarFooter>
+            <SidebarMenuItem>
+                <SidebarMenuButton size="lg" as-child>
+                    <Link :href="route('home')">
+                        <House />
+                        <span>All sections</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
             <SidebarMenuItem>
                 <SidebarMenuButton class="headerButton" size="lg" as-child>
                     <Link :href="route('match_import')">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
-import { ChartLine } from 'lucide-vue-next';
+import { ChartLine } from '@lucide/vue';
 </script>
 
 <template>

@@ -2,7 +2,7 @@
 
 
 import axios from 'axios';
-import { X, XCircle } from 'lucide-vue-next';
+import { X, XCircle } from '@lucide/vue';
 </script>
 
 
