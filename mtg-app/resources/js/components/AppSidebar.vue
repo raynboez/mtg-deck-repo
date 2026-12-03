@@ -12,6 +12,7 @@ import Separator from './ui/separator/Separator.vue';
 import ImportDeckButton from './ImportDeckButton.vue';
 import RecordMatchButton from './RecordMatchButton.vue';
 import StatsButton from './StatsButton.vue';
+import HomeButton from "@/components/HomeButton.vue";
 </script>
 <script lang="ts">
 
@@ -20,7 +21,7 @@ const factionToManaSymbolsMap: Record<string, string[]> = {
         'esper':  ['{W}','{U}','{B}'],
         'grixis': ['{U}','{B}','{R}'],
         'jund':   ['{B}','{R}','{G}'],
-        'naya':   ['{W}','{R}','{G}'],      
+        'naya':   ['{W}','{R}','{G}'],
         'abzan':  ['{W}','{B}','{G}'],
         'jeskai': ['{W}','{U}','{R}'],
         'sultai': ['{U}','{B}','{G}'],
@@ -30,7 +31,7 @@ const factionToManaSymbolsMap: Record<string, string[]> = {
         'ubrg':   ['{U}','{B}','{R}','{G}'],
         'wbrg':   ['{W}','{B}','{R}','{G}'],
         'wurb':   ['{W}','{U}','{R}','{G}'],
-        'wubg':   ['{W}','{U}','{B}','{G}'],        
+        'wubg':   ['{W}','{U}','{B}','{G}'],
         'FiveColor[': ['{W}','{U}','{B}','{R}','{G}'],
         'Five-Color': ['{W}','{U}','{B}','{R}','{G}'],
         'Colorless': ['{C}'],
@@ -68,7 +69,7 @@ function displayManaSymbols(factionName: string): string {
 function getManaSymbolsHTML(factionName: string): string {
   try {
     const symbols = factionToManaSymbols(factionName);
-    return symbols.map(symbol => 
+    return symbols.map(symbol =>
       `<span class="mana ${symbol.replace(/[{}]/g, '').toLowerCase()}">${symbol}</span>`
     ).join(' ');
   } catch (error) {
@@ -95,7 +96,7 @@ export default {
         {
             try {
                 const response = await axios.get('/api/users');
-                this.users = response.data.map((user: any) => 
+                this.users = response.data.map((user: any) =>
                 ({
                 id: user.user_id,
                 name: user.name,
@@ -108,7 +109,7 @@ export default {
         },
         async fetchUserDecks(userId: number)
         {
-            try 
+            try
             {
                 let apiReq = '/api/decks/user/' + userId;
                 const response = await axios.get(apiReq);
@@ -122,14 +123,14 @@ export default {
                         icon: getManaSymbolsHTML(deck.colour_identity),
                     }));
                 }
-            } 
-            catch (error) 
+            }
+            catch (error)
             {
                 console.error('Error fetching decks:', error);
             }
 
         },
-        toggleUser(userId: number) 
+        toggleUser(userId: number)
         {
             const index = this.expandedUsers.indexOf(userId);
             if (index > -1) {
@@ -138,8 +139,8 @@ export default {
                 this.expandedUsers.push(userId);
             }
         },
-    
-        getUserDecksAsNavItems(userId: number): NavItem[] 
+
+        getUserDecksAsNavItems(userId: number): NavItem[]
         {
             const user = this.users.find(u => u.id === userId);
             if (!user?.decks) return [];
@@ -150,7 +151,7 @@ export default {
             }));
         }
     },
-    
+
     mounted() {
         this.fetchUsers();
     }
@@ -168,7 +169,7 @@ const footerNavItems: NavItem[] = [
         href: 'https://laravel.com/docs/starter-kits#vue',
         icon: BookOpen,
     },
-    
+
 ];
 </script>
 
@@ -187,14 +188,14 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
         <Separator/>
         <span class="flex flex-col p-2 mx-auto">Imported Decks</span>
-        <SidebarContent>            
+        <SidebarContent>
             <div v-for="user in users" :key="user.id" class="user-section">
                 <SidebarMenuItem @click="toggleUser(user.id)">
                     <SidebarMenuButton>
                         <span>{{ user.name }}</span>
                         <span class="toggle-icon ml-auto">
-                        <component 
-                            :is="ChevronRight" 
+                        <component
+                            :is="ChevronRight"
                             class="h-4 w-4 transition-transform duration-200"
                             :class="{
                                 'rotate-90': expandedUsers.includes(user.id),
@@ -204,7 +205,7 @@ const footerNavItems: NavItem[] = [
                         </span>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                <Transition name="slide">                
+                <Transition name="slide">
                     <SidebarGroup v-if="expandedUsers.includes(user.id)" class="user-decks">
                         <NavMain :items="getUserDecksAsNavItems(user.id)" :username=user.name />
                     </SidebarGroup>
@@ -213,14 +214,6 @@ const footerNavItems: NavItem[] = [
         </SidebarContent>
 
         <SidebarFooter>
-            <SidebarMenuItem>
-                <SidebarMenuButton size="lg" as-child>
-                    <Link :href="route('home')">
-                        <House />
-                        <span>All sections</span>
-                    </Link>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
             <SidebarMenuItem>
                 <SidebarMenuButton class="headerButton" size="lg" as-child>
                     <Link :href="route('match_import')">
@@ -232,6 +225,13 @@ const footerNavItems: NavItem[] = [
                 <SidebarMenuButton class="statsButton" size="lg" as-child>
                     <Link :href="route('stats')">
                         <StatsButton />
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+                <SidebarMenuButton class="headerButton" size="lg" as-child>
+                    <Link :href="route('home')">
+                        <HomeButton />
                     </Link>
                 </SidebarMenuButton>
             </SidebarMenuItem>
@@ -263,7 +263,7 @@ const footerNavItems: NavItem[] = [
   background: var(--chart-2);
   color: var(--primary-foreground);
   border: none;
-  border-radius: var(--radius); 
+  border-radius: var(--radius);
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
@@ -293,7 +293,7 @@ const footerNavItems: NavItem[] = [
   background: var(--chart-2);
   color: var(--primary-foreground);
   border: none;
-  border-radius: var(--radius); 
+  border-radius: var(--radius);
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;

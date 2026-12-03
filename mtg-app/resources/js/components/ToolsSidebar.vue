@@ -3,6 +3,7 @@ import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { Link } from '@inertiajs/vue3';
 import { CalendarDays, House, Wrench } from '@lucide/vue';
+import HomeButton from "@/components/HomeButton.vue";
 </script>
 
 <template>
@@ -19,7 +20,7 @@ import { CalendarDays, House, Wrench } from '@lucide/vue';
                     <SidebarMenuButton as-child>
                         <Link :href="route('tools.calendar')">
                             <CalendarDays />
-                            <span>Party calendar</span>
+                            <span>Gulag Calendar</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -28,10 +29,9 @@ import { CalendarDays, House, Wrench } from '@lucide/vue';
         <SidebarFooter>
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <SidebarMenuButton as-child>
+                    <SidebarMenuButton class="headerButton" size="lg" as-child>
                         <Link :href="route('home')">
-                            <House />
-                            <span>All sections</span>
+                            <HomeButton/>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -40,3 +40,83 @@ import { CalendarDays, House, Wrench } from '@lucide/vue';
         </SidebarFooter>
     </Sidebar>
 </template>
+
+<style scoped>
+.slide-enter-active {
+    transition: all 0.3s ease-out;
+}
+
+.slide-leave-active {
+    transition: all 0.2s ease-in;
+}
+
+.slide-enter-from,
+.slide-leave-to {
+    transform: translateY(-10px);
+    opacity: 0;
+}
+
+
+.headerButton {
+    width: 100%;
+    padding: 12px;
+    background: var(--chart-2);
+    color: var(--primary-foreground);
+    border: none;
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.headerButton:hover {
+    background: var(--chart-3);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+.headerButton:active {
+    transform: translateY(0);
+}
+
+.headerButton:disabled {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.statsButton {
+    width: 100%;
+    padding: 12px;
+    background: var(--chart-2);
+    color: var(--primary-foreground);
+    border: none;
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+
+.statsButton:hover {
+    background: var(--chart-3);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+.statsButton:active {
+    transform: translateY(0);
+}
+
+.statsButton:disabled {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+</style>
+

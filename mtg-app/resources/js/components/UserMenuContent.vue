@@ -2,9 +2,9 @@
 import UserInfo from '@/components/UserInfo.vue';
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import type { User } from '@/types';
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { Ban, Folder, LogOut, Settings, RefreshCw } from '@lucide/vue';
-import { callWithErrorHandling, computed } from 'vue';
+import { computed } from 'vue';
 
 interface Props {
     user: User;
@@ -26,10 +26,6 @@ const switchHref = computed(() => {
 
     return url.pathname + url.search;
 });
-
-const handleLogout = () => {
-    router.flushAll();
-};
 
 defineProps<Props>();
 </script>
@@ -79,7 +75,7 @@ defineProps<Props>();
     </DropdownMenuGroup>
     <DropdownMenuSeparator />
     <DropdownMenuItem :as-child="true">
-        <Link class="block w-full" method="post" :href="route('logout')" @click="handleLogout" as="button">
+        <Link class="block w-full" method="post" :href="route('logout')" as="button">
             <LogOut class="mr-2 h-4 w-4" />
             Log out
         </Link>
