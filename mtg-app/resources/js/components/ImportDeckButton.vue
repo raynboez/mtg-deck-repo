@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
-import { Import } from 'lucide-vue-next';
+import { Import } from '@lucide/vue';
 interface Props {
     text?: string;
 }

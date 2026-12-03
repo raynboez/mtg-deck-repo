@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick, computed, Component } from 'vue';
 import { createPopper } from '@popperjs/core';
-import { RefreshCw, Ban, Loader, CircleAlert, Target, Swords, ArrowRight } from 'lucide-vue-next';
+import { RefreshCw, Ban, Loader, CircleAlert, Target, Swords, ArrowRight } from '@lucide/vue';
 import axios from 'axios';
 import DeckAssignmentModal from './DeckAssignmentModal.vue';
 import AddCardModal from './AddCardModal.vue'; 

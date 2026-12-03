@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
-import { Import } from 'lucide-vue-next';
+import { Import } from '@lucide/vue';
 
 defineOptions({
     inheritAttrs: false,
