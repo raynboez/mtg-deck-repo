@@ -1,0 +1,412 @@
+<script setup lang="ts">
+import AppLayout from '@/layouts/AppLayout.vue';
+import { Head } from '@inertiajs/vue3';
+import axios from 'axios';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+
+type Status = 'yes' | 'maybe' | 'no';
+type Brush = Status;
+type Player = { id: string; name: string };
+type EventColor = 'violet' | 'blue' | 'green' | 'amber' | 'rose';
+type CalendarEvent = { id: number; date: string; title: string; color: EventColor; repeatAnnually: boolean };
+type Props = { players: Player[]; availability: Record<string, Status>; events: Record<string, CalendarEvent[]>; currentUserId: string; currentUserName: string };
+
+const props = defineProps<Props>();
+const players = props.players;
+const me = props.currentUserId;
+const brush = ref<Brush>('yes');
+const selected = ref('');
+const viewDate = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+const availability = ref<Record<string, Status>>({ ...props.availability });
+const eventRecords = ref<CalendarEvent[]>(Object.values(props.events).flat().map((event) => ({ ...event })));
+const eventEdits = ref<Record<number, { title: string; color: EventColor }>>({});
+const newEventTitle = ref('');
+const newEventColor = ref<EventColor>('violet');
+const eventSaving = ref(false);
+const painting = ref(false);
+const copied = ref(false);
+const syncError = ref('');
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const brushOptions: { id: Brush; label: string; className: string }[] = [
+    { id: 'yes', label: 'Available', className: 'brush-yes' },
+    { id: 'maybe', label: 'Maybe', className: 'brush-maybe' },
+    { id: 'no', label: 'Unavailable', className: 'brush-no' },
+];
+
+function dateKey(date: Date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+const monthTitle = computed(() => viewDate.value.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }));
+const cells = computed(() => {
+    const first = new Date(viewDate.value);
+    const offset = (first.getDay() + 6) % 7;
+    first.setDate(1 - offset);
+    const length = 42;
+    return Array.from({ length }, (_, index) => {
+        const date = new Date(first);
+        date.setDate(first.getDate() + index);
+        return date;
+    });
+});
+const selectedDate = computed(() => selected.value ? new Date(`${selected.value}T12:00:00`) : null);
+const selectedTitle = computed(() => selectedDate.value?.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) ?? 'Select a day');
+const selectedEvents = computed(() => selected.value ? eventsForDate(selected.value) : []);
+const bestDays = computed(() => {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const suggestions: { key: string; date: Date; yes: number; maybe: number }[] = [];
+    for (let index = 0; index < 90; index++) {
+        const date = new Date(today);
+        date.setDate(today.getDate() + index);
+        const key = dateKey(date);
+        let yes = 0;
+        let maybe = 0;
+        let no = 0;
+        players.forEach((player) => {
+            const status = statusFor(player.id, key);
+            if (status === 'yes') yes++;
+            if (status === 'maybe') maybe++;
+            if (status === 'no') no++;
+        });
+        if (!no && yes > 0) suggestions.push({ key, date, yes, maybe });
+    }
+    return suggestions.sort((a, b) => b.yes - a.yes || a.key.localeCompare(b.key)).slice(0, 6);
+});
+
+function statusFor(userId: string, key: string): Status | 'none' {
+    return availability.value[`${userId}:${key}`] ?? 'none';
+}
+
+function eventsForDate(key: string) {
+    const monthAndDay = key.slice(5);
+    return eventRecords.value.filter((event) => event.date === key || (event.repeatAnnually && event.date.slice(5) === monthAndDay));
+}
+
+function prepareEventEdits(key: string) {
+    eventsForDate(key).forEach(getEventEdit);
+}
+
+function getEventEdit(event: CalendarEvent) {
+    eventEdits.value[event.id] ??= { title: event.title, color: event.color };
+    return eventEdits.value[event.id];
+}
+
+function daySummary(key: string) {
+    const summary = players.reduce((result, player) => {
+        const status = statusFor(player.id, key);
+        if (status === 'yes') result.yes++;
+        if (status === 'no') result.no++;
+        if (status === 'maybe') result.maybe++;
+        return result;
+    }, { yes: 0, no: 0, maybe: 0 });
+    return { ...summary, submitted: summary.yes + summary.maybe + summary.no };
+}
+
+function consensusForDay(key: string): Status | null {
+    const summary = daySummary(key);
+    if (summary.submitted === 0) return null;
+    if (summary.no > 0) return 'no';
+    if (summary.maybe > 0) return 'maybe';
+    return 'yes';
+}
+
+function statusesForDay(key: string) {
+    return players.map((player) => ({ player, status: statusFor(player.id, key) }));
+}
+
+function initial(name: string) {
+    return name.trim()[0]?.toUpperCase() ?? '?';
+}
+
+function cellClasses(date: Date) {
+    const key = dateKey(date);
+    const myStatus = statusFor(me, key);
+    return {
+        outside: date.getMonth() !== viewDate.value.getMonth(),
+        today: key === dateKey(new Date()),
+        selected: key === selected.value,
+        'personal-yes': myStatus === 'yes',
+        'personal-maybe': myStatus === 'maybe',
+        'personal-no': myStatus === 'no',
+    };
+}
+
+async function applyBrush(key: string) {
+    syncError.value = '';
+    const entryKey = `${me}:${key}`;
+    const previous = availability.value[entryKey];
+    const chosen = brush.value;
+    const shouldClear = previous === chosen;
+    if (shouldClear) delete availability.value[entryKey];
+    else availability.value[entryKey] = chosen;
+    try {
+        if (shouldClear) {
+            await axios.delete(route('calendar.availability.clear'), { data: { date: key } });
+        } else {
+            await axios.put(route('calendar.availability.save'), { date: key, status: chosen });
+        }
+    } catch {
+        if (previous) availability.value[entryKey] = previous;
+        else delete availability.value[entryKey];
+        syncError.value = 'Could not save availability. Please try again.';
+    }
+}
+
+function paintStart(date: Date) {
+    painting.value = true;
+    selected.value = dateKey(date);
+    prepareEventEdits(selected.value);
+    applyBrush(selected.value);
+}
+
+function paintMove(date: Date) {
+    if (!painting.value) return;
+    selected.value = dateKey(date);
+    prepareEventEdits(selected.value);
+    applyBrush(selected.value);
+}
+
+function stopPainting() {
+    painting.value = false;
+}
+
+function selectDay(date: Date) {
+    selected.value = dateKey(date);
+    prepareEventEdits(selected.value);
+}
+
+function changeMonth(offset: number) {
+    viewDate.value = new Date(viewDate.value.getFullYear(), viewDate.value.getMonth() + offset, 1);
+}
+
+function goToday() {
+    const today = new Date();
+    viewDate.value = new Date(today.getFullYear(), today.getMonth(), 1);
+    selectDay(today);
+}
+
+async function saveEvent() {
+    if (!selected.value) return;
+    const date = selected.value;
+    const title = newEventTitle.value.trim();
+    if (!title) {
+        syncError.value = 'Enter an event title first.';
+        return;
+    }
+    syncError.value = '';
+    eventSaving.value = true;
+    try {
+        const response = await axios.post(route('calendar.events.save'), {
+            date,
+            title,
+            color: newEventColor.value,
+        });
+        eventRecords.value.push(response.data);
+        eventEdits.value[response.data.id] = { title: response.data.title, color: response.data.color };
+        newEventTitle.value = '';
+    } catch {
+        syncError.value = 'Could not add the event. Please try again.';
+    } finally {
+        eventSaving.value = false;
+    }
+}
+
+async function updateEvent(event: CalendarEvent) {
+    const date = selected.value;
+    const edit = getEventEdit(event);
+    if (!date || !edit.title.trim()) {
+        syncError.value = 'Event titles can’t be blank.';
+        return;
+    }
+    syncError.value = '';
+    eventSaving.value = true;
+    try {
+        const response = await axios.put(route('calendar.events.update', event.id), {
+            title: edit.title.trim(),
+            color: edit.color,
+        });
+        const index = eventRecords.value.findIndex((savedEvent) => savedEvent.id === event.id);
+        if (index >= 0) eventRecords.value[index] = response.data;
+        delete eventEdits.value[event.id];
+    } catch {
+        syncError.value = 'Could not update the event. Please try again.';
+    } finally {
+        eventSaving.value = false;
+    }
+}
+
+async function removeEvent(event: CalendarEvent) {
+    const date = selected.value;
+    if (!date) return;
+    syncError.value = '';
+    eventSaving.value = true;
+    try {
+        await axios.delete(route('calendar.events.delete', event.id));
+        eventRecords.value = eventRecords.value.filter((savedEvent) => savedEvent.id !== event.id);
+        delete eventEdits.value[event.id];
+    } catch {
+        syncError.value = 'Could not remove the event. Please try again.';
+    } finally {
+        eventSaving.value = false;
+    }
+}
+
+function statusSymbol(status: Status | 'none' | null) {
+    if (!status) return '';
+    return { yes: '✓', maybe: '?', no: '✕', none: '–' }[status];
+}
+
+function jumpToSuggestion(key: string) {
+    const date = new Date(`${key}T12:00:00`);
+    viewDate.value = new Date(date.getFullYear(), date.getMonth(), 1);
+    selectDay(date);
+}
+
+async function copyInvite() {
+    try {
+        await navigator.clipboard.writeText(window.location.href);
+        copied.value = true;
+        window.setTimeout(() => copied.value = false, 1800);
+    } catch { copied.value = false; }
+}
+
+function loadSavedData() {
+    const todayKey = dateKey(new Date());
+    selected.value = todayKey;
+    prepareEventEdits(todayKey);
+}
+
+onMounted(() => {
+    loadSavedData();
+    window.addEventListener('pointerup', stopPainting);
+    window.addEventListener('pointercancel', stopPainting);
+});
+onUnmounted(() => {
+    window.removeEventListener('pointerup', stopPainting);
+    window.removeEventListener('pointercancel', stopPainting);
+});
+
+const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
+</script>
+
+<template>
+    <Head title="Gulag Calendar" />
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <main class="gulag-calendar">
+            <h1>Gulag Calendar</h1>
+            <div class="sub">{{ props.currentUserName }}</div>
+
+            <div class="bar brush">
+                <button v-for="option in brushOptions" :key="option.id" :class="[option.className, { on: brush === option.id }]" @click="brush = option.id">{{ option.label }}</button>
+                <span class="leg">pick, then tap or drag across days</span>
+
+            </div>
+
+            <div class="bar nav">
+                <button aria-label="Previous month" @click="changeMonth(-1)">‹</button>
+                <b>{{ monthTitle }}</b>
+                <button aria-label="Next month" @click="changeMonth(1)">›</button>
+                <button @click="goToday">Today</button>
+            </div>
+
+            <div class="grid" @contextmenu.prevent>
+                <div v-for="day in weekdays" :key="day" class="dow">{{ day }}</div>
+                <button v-for="date in cells" :key="dateKey(date)" class="cell" :class="cellClasses(date)" :aria-label="`${date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${daySummary(dateKey(date)).yes} available, ${daySummary(dateKey(date)).submitted} responded`" @pointerdown.prevent="paintStart(date)" @pointerenter="paintMove(date)" @click="selectDay(date)">
+                    <span class="n">{{ date.getDate() }}</span>
+                    <span class="cnt">{{ daySummary(dateKey(date)).yes }}/{{ daySummary(dateKey(date)).submitted }}</span>
+                    <span v-if="consensusForDay(dateKey(date))" class="consensus-mark" :class="`consensus-${consensusForDay(dateKey(date))}`">{{ statusSymbol(consensusForDay(dateKey(date))) }}</span>
+                    <span v-for="event in eventsForDate(dateKey(date)).slice(0, 2)" :key="event.id" class="ev" :class="`event-${event.color}`" :title="event.title">{{ event.repeatAnnually ? '↻ ' : '' }}{{ event.title }}</span>
+                    <span v-if="eventsForDate(dateKey(date)).length > 2" class="more-events">+{{ eventsForDate(dateKey(date)).length - 2 }} more</span>
+                    <span class="chips">
+                        <span v-for="{ player, status } in statusesForDay(dateKey(date))" :key="player.id" class="chip" :class="[`chip-${status}`, { me: player.id === me }]" :title="`${player.name}: ${status}`">{{ initial(player.name) }}</span>
+                    </span>
+                </button>
+            </div>
+
+            <div class="leg legend"></div>
+            <div v-if="syncError" class="sync-error" role="alert">{{ syncError }}</div>
+
+
+                <section class="panel day-panel">
+                    <h2>{{ selectedTitle }}</h2>
+                    <div v-if="!selected" class="msg"></div>
+                    <template v-else>
+                        <div v-for="{ player, status } in statusesForDay(selected)" :key="player.id" class="row">
+                            <span class="chip detail-chip" :class="`chip-${status}`">{{ statusSymbol(status) }}</span>
+                            <span>{{ player.name }}<span v-if="player.id === me"> (you)</span></span>
+                            <span class="status-name">{{ status === 'none' ? 'No answer' : status === 'yes' ? 'Free' : status === 'maybe' ? 'Maybe' : 'Busy' }}</span>
+                        </div>
+                        <div v-for="event in selectedEvents" :key="event.id" class="event-editor">
+                            <input v-model="getEventEdit(event).title" type="text" :aria-label="`Event title: ${event.title}`" maxlength="160" />
+                            <select v-model="getEventEdit(event).color" :aria-label="`Colour for ${event.title}`">
+                                <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
+                            </select>
+                            <button class="btn" :disabled="eventSaving" @click="updateEvent(event)">Update</button>
+                            <button class="remove-btn" :disabled="eventSaving" @click="removeEvent(event)">Remove</button>
+                        </div>
+                        <div class="row event-row">
+                            <input v-model="newEventTitle" type="text" placeholder="Add event" aria-label="New event title" maxlength="160" @keydown.enter="saveEvent" />
+                            <select v-model="newEventColor" aria-label="New event colour">
+                                <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
+                            </select>
+                            <button class="btn" :disabled="eventSaving" @click="saveEvent">{{ eventSaving ? 'Saving…' : 'Add event' }}</button>
+                        </div>
+                    </template>
+                </section>
+
+        </main>
+    </AppLayout>
+</template>
+
+<style scoped>
+.gulag-calendar {
+    --cal-bg: var(--background); --cal-card: var(--card); --cal-ink: var(--foreground); --cal-muted: var(--muted-foreground);
+    --cal-line: var(--border); --cal-yes: #2e9e5b; --cal-maybe: #e0a526; --cal-no: #d64545;
+    --cal-none: var(--secondary); --cal-accent: var(--primary); --cal-accent-foreground: var(--primary-foreground);
+    box-sizing: border-box; width: 100%; min-height: 100%; margin: 0; padding: 14px;
+    background: var(--cal-bg); color: var(--cal-ink); font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.gulag-calendar * { box-sizing: border-box; }
+.gulag-calendar h1 { margin: 0 0 2px; font: 700 22px Georgia, serif; }
+.sub { margin-bottom: 12px; color: var(--cal-muted); font-size: 13px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.brush button, .nav button { border: 2px solid var(--cal-line); border-radius: 10px; padding: 8px 12px; background: var(--cal-card); color: var(--cal-ink); font: inherit; cursor: pointer; }
+.brush button.on { border-color: var(--cal-ink); font-weight: 700; }
+.brush .brush-yes { border-left: 8px solid var(--cal-yes); }.brush .brush-maybe { border-left: 8px solid var(--cal-maybe); }.brush .brush-no { border-left: 8px solid var(--cal-no); }
+.brush .invite { margin-left: auto; border-color: var(--cal-accent); background: var(--cal-accent); color: var(--cal-accent-foreground); }
+.nav { justify-content: flex-end; }
+.nav b { min-width: 170px; text-align: center; font-size: 17px; }
+.nav button { min-width: 42px; font-size: 18px; }.nav button:last-child { font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; touch-action: pan-y; user-select: none; }
+.dow { padding: 2px; color: var(--cal-muted); text-align: center; font-size: 12px; }
+.cell { position: relative; min-width: 0; min-height: 84px; overflow: hidden; border: 2px solid var(--cal-line); border-radius: 10px; padding: 4px; background: var(--cal-card); color: var(--cal-ink); text-align: left; cursor: pointer; }
+.cell.outside { opacity: .4; }.cell.selected { border-color: var(--cal-accent); }.cell.today .n { border-radius: 6px; padding: 0 5px; background: var(--cal-accent); color: var(--cal-accent-foreground); }
+.cell.personal-yes { background: color-mix(in srgb, var(--cal-yes) 17%, var(--cal-card)); }.cell.personal-maybe { background: color-mix(in srgb, var(--cal-maybe) 20%, var(--cal-card)); }.cell.personal-no { background: color-mix(in srgb, var(--cal-no) 15%, var(--cal-card)); }
+.n { font-size: 13px; font-weight: 700; }.cnt { position: absolute; right: 5px; bottom: 4px; color: var(--cal-muted); font-size: 10px; }
+.consensus-mark { position: absolute; top: 3px; right: 5px; display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: 50%; background: var(--cal-card); font-size: 13px; font-weight: 800; line-height: 1; }
+.consensus-yes { color: var(--cal-yes); }.consensus-maybe { color: var(--cal-maybe); }.consensus-no { color: var(--cal-no); }
+.ev { display: block; overflow: hidden; border-radius: 3px; padding: 0 3px; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.event-violet { background: #eee5fa; color: #633b92; }.event-blue { background: #e2efff; color: #285d9b; }.event-green { background: #e2f4e8; color: #267543; }.event-amber { background: #fff1d2; color: #8e6100; }.event-rose { background: #fde5e8; color: #a23448; }
+.more-events { display: block; color: var(--cal-muted); font-size: 9px; line-height: 1.2; }
+.chips { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; }
+.chip { display: inline-flex; width: 18px; height: 18px; flex: none; align-items: center; justify-content: center; border-radius: 5px; color: white; font-size: 10px; font-weight: 700; }
+.chip-yes { background: var(--cal-yes); }.chip-maybe { background: var(--cal-maybe); }.chip-no { background: var(--cal-no); }.chip-none { background: var(--cal-none); color: var(--cal-muted); }
+.chip.me { outline: 2px solid var(--cal-ink); outline-offset: 1px; }
+.leg { color: var(--cal-muted); font-size: 12px; }.legend { margin-top: 6px; margin-bottom: 10px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.panel { min-width: 0; margin-top: 2px; border: 2px solid var(--cal-line); border-radius: 12px; padding: 12px; background: var(--cal-card); }
+.panel h2 { margin: 0 0 8px; font-size: 16px; }.row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; }
+.detail-chip { width: 22px; height: 22px; font-size: 12px; }.status-name { margin-left: auto; color: var(--cal-muted); font-size: 12px; }
+.event-row { margin-top: 8px; }.event-row input { flex: 1; }.panel input[type='text'], .panel select { min-width: 0; border: 2px solid var(--cal-line); border-radius: 8px; padding: 7px 9px; background: var(--cal-bg); color: var(--cal-ink); font: inherit; }
+.event-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cal-line); }.event-editor input { flex: 1; }
+.btn { border: 0; border-radius: 8px; padding: 7px 12px; background: var(--cal-accent); color: var(--cal-accent-foreground); font: inherit; cursor: pointer; }.suggestion .btn { min-width: 92px; }
+.btn:disabled, .remove-btn:disabled { cursor: wait; opacity: .65; }.remove-btn { border: 1px solid var(--cal-line); border-radius: 8px; padding: 6px 9px; background: var(--cal-card); color: var(--cal-no); font: inherit; cursor: pointer; }
+.msg { color: var(--cal-muted); font-size: 13px; }.suggestion { min-height: 38px; }
+.sync-error { margin: 0 0 10px; color: var(--cal-no); font-size: 13px; }
+@media (max-width: 640px) {
+    .gulag-calendar { padding: 12px 8px; }.two { grid-template-columns: 1fr; }.cell { min-height: 64px; padding: 3px; border-radius: 7px; }
+    .chip { width: 14px; height: 14px; font-size: 8px; }.chips { gap: 1px; }.cnt { top: auto; right: 3px; bottom: 3px; font-size: 9px; }
+    .ev { font-size: 9px; }.nav { justify-content: center; }.nav b { min-width: 140px; }.brush .invite { margin-left: 0; }
+}
+</style>
