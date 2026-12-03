@@ -5,7 +5,7 @@ import axios from 'axios';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 type Status = 'yes' | 'maybe' | 'no';
-type Brush = Status;
+type Brush = Status | null;
 type Player = { id: string; name: string };
 type EventColor = 'violet' | 'blue' | 'green' | 'amber' | 'rose';
 type CalendarEvent = { id: number; date: string; title: string; color: EventColor; repeatAnnually: boolean };
@@ -155,6 +155,7 @@ function cellClasses(date: Date) {
 }
 
 async function applyBrush(key: string) {
+    if (!brush.value) return;
     syncError.value = '';
     const entryKey = `${me}:${key}`;
     const previous = availability.value[entryKey];
@@ -179,14 +180,18 @@ function paintStart(date: Date) {
     painting.value = true;
     selected.value = dateKey(date);
     prepareEventEdits(selected.value);
-    applyBrush(selected.value);
+    if (brush.value) applyBrush(selected.value);
 }
 
 function paintMove(date: Date) {
     if (!painting.value) return;
     selected.value = dateKey(date);
     prepareEventEdits(selected.value);
-    applyBrush(selected.value);
+    if (brush.value) applyBrush(selected.value);
+}
+
+function toggleBrush(status: Status) {
+    brush.value = brush.value === status ? null : status;
 }
 
 function stopPainting() {
@@ -320,8 +325,8 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
             <div class="sub">{{ props.currentUserName }}</div>
 
             <div class="bar brush">
-                <button v-for="option in brushOptions" :key="option.id" :class="[option.className, { on: brush === option.id }]" @click="brush = option.id">{{ option.label }}</button>
-                <span class="leg">pick, then tap or drag across days</span>
+                <button v-for="option in brushOptions" :key="option.id" :class="[option.className, { on: brush === option.id }]" :aria-pressed="brush === option.id" @click="toggleBrush(option.id)">{{ option.label }}</button>
+                <span class="leg">{{ brush ? 'pick, then tap or drag across days' : 'tap a day to view it without changing availability' }}</span>
 
             </div>
 
