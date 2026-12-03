@@ -13,6 +13,10 @@ type Props = { players: Player[]; availability: Record<string, Status>; events: 
 
 const props = defineProps<Props>();
 const players = props.players;
+const selectedMemberIds = ref<string[]>([]);
+const visiblePlayers = computed(() => selectedMemberIds.value.length
+    ? players.filter((player) => selectedMemberIds.value.includes(player.id))
+    : players);
 const me = props.currentUserId;
 const brush = ref<Brush>('yes');
 const selected = ref('');
@@ -63,7 +67,7 @@ const bestDays = computed(() => {
         let yes = 0;
         let maybe = 0;
         let no = 0;
-        players.forEach((player) => {
+        visiblePlayers.value.forEach((player) => {
             const status = statusFor(player.id, key);
             if (status === 'yes') yes++;
             if (status === 'maybe') maybe++;
@@ -93,7 +97,7 @@ function getEventEdit(event: CalendarEvent) {
 }
 
 function daySummary(key: string) {
-    const summary = players.reduce((result, player) => {
+    const summary = visiblePlayers.value.reduce((result, player) => {
         const status = statusFor(player.id, key);
         if (status === 'yes') result.yes++;
         if (status === 'no') result.no++;
@@ -112,7 +116,25 @@ function consensusForDay(key: string): Status | null {
 }
 
 function statusesForDay(key: string) {
-    return players.map((player) => ({ player, status: statusFor(player.id, key) }));
+    return visiblePlayers.value.map((player) => ({ player, status: statusFor(player.id, key) }));
+}
+
+function isMemberSelected(userId: string) {
+    return selectedMemberIds.value.length === 0 || selectedMemberIds.value.includes(userId);
+}
+
+function toggleMember(userId: string) {
+    const current = selectedMemberIds.value.length
+        ? [...selectedMemberIds.value]
+        : players.map((player) => player.id);
+    const next = current.includes(userId)
+        ? current.filter((id) => id !== userId)
+        : [...current, userId];
+    selectedMemberIds.value = next.length === players.length ? [] : next;
+}
+
+function showAllMembers() {
+    selectedMemberIds.value = [];
 }
 
 function initial(name: string) {
@@ -121,7 +143,7 @@ function initial(name: string) {
 
 function cellClasses(date: Date) {
     const key = dateKey(date);
-    const myStatus = statusFor(me, key);
+    const myStatus = visiblePlayers.value.some((player) => player.id === me) ? statusFor(me, key) : 'none';
     return {
         outside: date.getMonth() !== viewDate.value.getMonth(),
         today: key === dateKey(new Date()),
@@ -304,10 +326,19 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
             </div>
 
             <div class="bar nav">
-                <button aria-label="Previous month" @click="changeMonth(-1)">‹</button>
-                <b>{{ monthTitle }}</b>
-                <button aria-label="Next month" @click="changeMonth(1)">›</button>
-                <button @click="goToday">Today</button>
+                <details class="member-filter">
+                    <summary>Users <span>{{ selectedMemberIds.length ? `${visiblePlayers.length} selected` : 'All users' }}</span></summary>
+                    <div class="member-options">
+                        <label class="member-option"><input type="checkbox" :checked="selectedMemberIds.length === 0" @change="showAllMembers" /> All users</label>
+                        <label v-for="player in players" :key="player.id" class="member-option"><input type="checkbox" :checked="isMemberSelected(player.id)" @change="toggleMember(player.id)" /> {{ player.name }}</label>
+                    </div>
+                </details>
+                <div class="month-controls">
+                    <button aria-label="Previous month" @click="changeMonth(-1)">‹</button>
+                    <b>{{ monthTitle }}</b>
+                    <button aria-label="Next month" @click="changeMonth(1)">›</button>
+                    <button @click="goToday">Today</button>
+                </div>
             </div>
 
             <div class="grid" @contextmenu.prevent>
@@ -375,7 +406,15 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
 .brush button.on { border-color: var(--cal-ink); font-weight: 700; }
 .brush .brush-yes { border-left: 8px solid var(--cal-yes); }.brush .brush-maybe { border-left: 8px solid var(--cal-maybe); }.brush .brush-no { border-left: 8px solid var(--cal-no); }
 .brush .invite { margin-left: auto; border-color: var(--cal-accent); background: var(--cal-accent); color: var(--cal-accent-foreground); }
-.nav { justify-content: flex-end; }
+.nav { justify-content: space-between; }
+.member-filter { position: relative; z-index: 2; }
+.member-filter summary { display: flex; align-items: center; gap: 8px; list-style: none; border: 2px solid var(--cal-line); border-radius: 10px; padding: 8px 12px; background: var(--cal-card); color: var(--cal-ink); font: inherit; cursor: pointer; }
+.member-filter summary::-webkit-details-marker { display: none; }
+.member-filter summary span { color: var(--cal-muted); font-size: 12px; }
+.member-options { position: absolute; top: calc(100% + 5px); left: 0; display: grid; min-width: 210px; max-height: 280px; overflow-y: auto; gap: 2px; border: 1px solid var(--cal-line); border-radius: 10px; padding: 6px; background: var(--cal-card); box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
+.member-option { display: flex; align-items: center; gap: 8px; border-radius: 6px; padding: 7px; color: var(--cal-ink); font-size: 13px; cursor: pointer; }
+.member-option:hover { background: var(--cal-bg); }
+.month-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .nav b { min-width: 170px; text-align: center; font-size: 17px; }
 .nav button { min-width: 42px; font-size: 18px; }.nav button:last-child { font-size: 14px; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; touch-action: pan-y; user-select: none; }
@@ -407,6 +446,6 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
 @media (max-width: 640px) {
     .gulag-calendar { padding: 12px 8px; }.two { grid-template-columns: 1fr; }.cell { min-height: 64px; padding: 3px; border-radius: 7px; }
     .chip { width: 14px; height: 14px; font-size: 8px; }.chips { gap: 1px; }.cnt { top: auto; right: 3px; bottom: 3px; font-size: 9px; }
-    .ev { font-size: 9px; }.nav { justify-content: center; }.nav b { min-width: 140px; }.brush .invite { margin-left: 0; }
+    .ev { font-size: 9px; }.nav { justify-content: space-between; }.month-controls { justify-content: center; }.nav b { min-width: 140px; }.brush .invite { margin-left: 0; }
 }
 </style>
