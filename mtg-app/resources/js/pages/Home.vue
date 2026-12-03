@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowRight, CalendarDays, Layers3, Gavel, LucidePlayingCardsFan, LogOut } from '@lucide/vue';
+import { ArrowRight, CalendarDays, Layers3, Gavel, LucidePlayingCardsFan, LogOut, Swords } from '@lucide/vue';
 
 const sections = [
     {
@@ -10,6 +10,7 @@ const sections = [
         label: 'Open MTG',
         icon: LucidePlayingCardsFan,
         accent: 'section-mtg',
+        external: false,
     },
     {
         title: 'Warhammer',
@@ -18,6 +19,7 @@ const sections = [
         label: 'Open Warhammer',
         icon: Gavel,
         accent: 'section-warhammer',
+        external: false,
     },
     {
         title: 'Tools.',
@@ -26,6 +28,16 @@ const sections = [
         label: 'Tools.',
         icon: CalendarDays,
         accent: 'section-tools',
+        external: false,
+    },
+    {
+        title: 'Foundry VTT',
+        description: 'Virtual Tabletop Link',
+        href: 'https://foundry.raynboez.com',
+        label: 'Open Foundry VTT',
+        icon: Swords,
+        accent: 'section-foundry',
+        external: true,
     },
 ];
 </script>
@@ -49,18 +61,36 @@ const sections = [
                 </Link>
             </header>
 
-            <section class="grid gap-5 md:grid-cols-3" aria-label="Site sections">
-                <Link v-for="section in sections" :key="section.title" :href="section.href" class="section-card group">
-                    <div class="mb-8 flex h-12 w-12 items-center justify-center rounded-xl section-icon" :class="section.accent">
-                        <component :is="section.icon" class="h-6 w-6" />
-                    </div>
-                    <h2 class="text-xl font-semibold tracking-tight">{{ section.title }}</h2>
-                    <p class="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{{ section.description }}</p>
-                    <span class="mt-7 inline-flex items-center gap-2 text-sm font-semibold">
-                        {{ section.label }}
-                        <ArrowRight class="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                    </span>
-                </Link>
+            <section class="grid gap-5 md:grid-cols-2 lg:grid-cols-4" aria-label="Site sections">
+                <template v-for="section in sections" :key="section.title">
+                    <a
+                        v-if="section.external"
+                        :href="section.href"
+                        class="section-card group"
+                    >
+                        <div class="mb-8 flex h-12 w-12 items-center justify-center rounded-xl section-icon" :class="section.accent">
+                            <component :is="section.icon" class="h-6 w-6" />
+                        </div>
+                        <h2 class="text-xl font-semibold tracking-tight">{{ section.title }}</h2>
+                        <p class="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{{ section.description }}</p>
+                        <span class="mt-7 inline-flex items-center gap-2 text-sm font-semibold">
+                            {{ section.label }}
+                            <ArrowRight class="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        </span>
+                    </a>
+
+                    <Link v-else :href="section.href" class="section-card group">
+                        <div class="mb-8 flex h-12 w-12 items-center justify-center rounded-xl section-icon" :class="section.accent">
+                            <component :is="section.icon" class="h-6 w-6" />
+                        </div>
+                        <h2 class="text-xl font-semibold tracking-tight">{{ section.title }}</h2>
+                        <p class="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{{ section.description }}</p>
+                        <span class="mt-7 inline-flex items-center gap-2 text-sm font-semibold">
+                            {{ section.label }}
+                            <ArrowRight class="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        </span>
+                    </Link>
+                </template>
             </section>
         </div>
     </main>
@@ -84,4 +114,5 @@ const sections = [
 .section-mtg { background: color-mix(in srgb, #ec4899 13%, var(--card)); color: #be185d; }
 .section-warhammer { background: color-mix(in srgb, #ea580c 13%, var(--card)); color: #c2410c; }
 .section-tools { background: color-mix(in srgb, #2563eb 13%, var(--card)); color: #1d4ed8; }
+.section-foundry { background: color-mix(in srgb, #df6705 13%, var(--card)); color: #dd8136; }
 </style>
