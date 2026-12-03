@@ -38,7 +38,7 @@ defineProps<Props>();
     </DropdownMenuLabel>
 
     <DropdownMenuSeparator />
-    <DropdownMenuGroup>
+    <!-- <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true">
             <Link class="block w-full" :href="switchHref" prefetch as="button">
                 <RefreshCw class="mr-2 h-4 w-4" />
@@ -46,7 +46,7 @@ defineProps<Props>();
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>
-    <DropdownMenuSeparator />
+    <DropdownMenuSeparator /> -->
     <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true">
             <a class="block w-full" :href="route('bans')" prefetch as="button">

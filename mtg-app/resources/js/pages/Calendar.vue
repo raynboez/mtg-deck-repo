@@ -18,7 +18,7 @@ const visiblePlayers = computed(() => selectedMemberIds.value.length
     ? players.filter((player) => selectedMemberIds.value.includes(player.id))
     : players);
 const me = props.currentUserId;
-const brush = ref<Brush>('yes');
+const brush = ref<Brush>(null);
 const selected = ref('');
 const viewDate = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 const availability = ref<Record<string, Status>>({ ...props.availability });
