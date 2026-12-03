@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowRight, CalendarDays, Layers3, Gavel, LucidePlayingCardsFan} from '@lucide/vue';
+import { ArrowRight, CalendarDays, Layers3, Gavel, LucidePlayingCardsFan, LogOut } from '@lucide/vue';
 
 const sections = [
     {
@@ -34,13 +34,19 @@ const sections = [
     <Head title="Home" />
     <main class="home-page min-h-screen bg-background px-5 py-10 text-foreground sm:px-8 sm:py-16">
         <div class="mx-auto max-w-6xl">
-            <header class="mb-12">
-                <div class="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                    <Layers3 class="h-5 w-5" />
+            <header class="mb-12 flex items-start justify-between gap-6">
+                <div>
+                    <div class="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                        <Layers3 class="h-5 w-5" />
+                    </div>
+                    <p class="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-muted-foreground">Raynboez.com</p>
+                    <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">Choose a section</h1>
+                    <p class="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">Pick a section to get started. Written (poorly) by Ben</p>
                 </div>
-                <p class="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-muted-foreground">Raynboez.com</p>
-                <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">Choose a section</h1>
-                <p class="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">Pick a section to get started. Written (poorly) by Ben</p>
+                <Link :href="route('logout')" method="post" as="button" class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-card-foreground transition-colors hover:bg-muted">
+                    <LogOut class="h-4 w-4" />
+                    Log out
+                </Link>
             </header>
 
             <section class="grid gap-5 md:grid-cols-3" aria-label="Site sections">
