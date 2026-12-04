@@ -20,6 +20,7 @@ const visiblePlayers = computed(() => selectedMemberIds.value.length
 const me = props.currentUserId;
 const brush = ref<Brush>(null);
 const selected = ref('');
+const viewMode = ref<'month' | 'week'>('month');
 const viewDate = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 const availability = ref<Record<string, Status>>({ ...props.availability });
 const eventRecords = ref<CalendarEvent[]>(Object.values(props.events).flat().map((event) => ({ ...event })));
@@ -42,11 +43,23 @@ function dateKey(date: Date) {
 }
 
 const monthTitle = computed(() => viewDate.value.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }));
-const cells = computed(() => {
+const calendarTitle = computed(() => {
+    if (viewMode.value === 'month') return monthTitle.value;
     const first = new Date(viewDate.value);
-    const offset = (first.getDay() + 6) % 7;
-    first.setDate(1 - offset);
-    const length = 42;
+    first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+    const last = new Date(first);
+    last.setDate(first.getDate() + 6);
+    const start = first.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const end = last.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    return `${start} – ${end}`;
+});
+const cells = computed(() => {
+    const first = viewMode.value === 'week'
+        ? new Date(selectedDate.value ?? viewDate.value)
+        : new Date(viewDate.value);
+    if (viewMode.value === 'week') first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+    else first.setDate(1 - ((first.getDay() + 6) % 7));
+    const length = viewMode.value === 'week' ? 7 : 42;
     return Array.from({ length }, (_, index) => {
         const date = new Date(first);
         date.setDate(first.getDate() + index);
@@ -145,7 +158,7 @@ function cellClasses(date: Date) {
     const key = dateKey(date);
     const myStatus = visiblePlayers.value.some((player) => player.id === me) ? statusFor(me, key) : 'none';
     return {
-        outside: date.getMonth() !== viewDate.value.getMonth(),
+        outside: viewMode.value === 'month' && date.getMonth() !== viewDate.value.getMonth(),
         today: key === dateKey(new Date()),
         selected: key === selected.value,
         'personal-yes': myStatus === 'yes',
@@ -204,7 +217,25 @@ function selectDay(date: Date) {
 }
 
 function changeMonth(offset: number) {
-    viewDate.value = new Date(viewDate.value.getFullYear(), viewDate.value.getMonth() + offset, 1);
+    if (viewMode.value === 'week') {
+        const next = new Date(selectedDate.value ?? viewDate.value);
+        next.setDate(next.getDate() + offset * 7);
+        viewDate.value = next;
+        selected.value = dateKey(next);
+    } else {
+        viewDate.value = new Date(viewDate.value.getFullYear(), viewDate.value.getMonth() + offset, 1);
+    }
+}
+
+function setViewMode(mode: 'month' | 'week') {
+    if (mode === viewMode.value) return;
+    if (mode === 'week') {
+        viewDate.value = selectedDate.value ?? new Date();
+    } else {
+        const anchor = selectedDate.value ?? viewDate.value;
+        viewDate.value = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+    }
+    viewMode.value = mode;
 }
 
 function goToday() {
@@ -339,10 +370,14 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
                     </div>
                 </details>
                 <div class="month-controls">
-                    <button aria-label="Previous month" @click="changeMonth(-1)">‹</button>
-                    <b>{{ monthTitle }}</b>
-                    <button aria-label="Next month" @click="changeMonth(1)">›</button>
+                    <button :aria-label="viewMode === 'week' ? 'Previous week' : 'Previous month'" @click="changeMonth(-1)">‹</button>
+                    <b>{{ calendarTitle }}</b>
+                    <button :aria-label="viewMode === 'week' ? 'Next week' : 'Next month'" @click="changeMonth(1)">›</button>
                     <button @click="goToday">Today</button>
+                    <div class="view-toggle" role="group" aria-label="Calendar view">
+                        <button :class="{ active: viewMode === 'month' }" :aria-pressed="viewMode === 'month'" @click="setViewMode('month')">Month</button>
+                        <button :class="{ active: viewMode === 'week' }" :aria-pressed="viewMode === 'week'" @click="setViewMode('week')">Week</button>
+                    </div>
                 </div>
             </div>
 
@@ -420,6 +455,9 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
 .member-option { display: flex; align-items: center; gap: 8px; border-radius: 6px; padding: 7px; color: var(--cal-ink); font-size: 13px; cursor: pointer; }
 .member-option:hover { background: var(--cal-bg); }
 .month-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.view-toggle { display: inline-flex; gap: 2px; border: 1px solid var(--cal-line); border-radius: 10px; padding: 2px; }
+.view-toggle button { border: 0; border-radius: 7px; padding: 6px 9px; background: transparent; color: var(--cal-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.view-toggle button.active { background: var(--cal-accent); color: var(--cal-accent-foreground); }
 .nav b { min-width: 170px; text-align: center; font-size: 17px; }
 .nav button { min-width: 42px; font-size: 18px; }.nav button:last-child { font-size: 14px; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; touch-action: pan-y; user-select: none; }
