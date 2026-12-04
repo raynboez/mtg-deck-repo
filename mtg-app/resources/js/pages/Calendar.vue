@@ -69,26 +69,21 @@ const cells = computed(() => {
 const selectedDate = computed(() => selected.value ? new Date(`${selected.value}T12:00:00`) : null);
 const selectedTitle = computed(() => selectedDate.value?.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) ?? 'Select a day');
 const selectedEvents = computed(() => selected.value ? eventsForDate(selected.value) : []);
-const bestDays = computed(() => {
+const fullyAvailableDays = computed(() => {
     const today = new Date();
     today.setHours(12, 0, 0, 0);
-    const suggestions: { key: string; date: Date; yes: number; maybe: number }[] = [];
-    for (let index = 0; index < 90; index++) {
+    const matches: { key: string; date: Date }[] = [];
+    for (let index = 0; index < 30; index++) {
         const date = new Date(today);
         date.setDate(today.getDate() + index);
         const key = dateKey(date);
         let yes = 0;
-        let maybe = 0;
-        let no = 0;
         visiblePlayers.value.forEach((player) => {
-            const status = statusFor(player.id, key);
-            if (status === 'yes') yes++;
-            if (status === 'maybe') maybe++;
-            if (status === 'no') no++;
+            if (statusFor(player.id, key) === 'yes') yes++;
         });
-        if (!no && yes > 0) suggestions.push({ key, date, yes, maybe });
+        if (visiblePlayers.value.length > 0 && yes === visiblePlayers.value.length) matches.push({ key, date });
     }
-    return suggestions.sort((a, b) => b.yes - a.yes || a.key.localeCompare(b.key)).slice(0, 6);
+    return matches;
 });
 
 function statusFor(userId: string, key: string): Status | 'none' {
@@ -381,9 +376,10 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
                 </div>
             </div>
 
-            <div class="grid" @contextmenu.prevent>
+            <div class="grid" :class="{ 'week-view': viewMode === 'week' }" @contextmenu.prevent>
                 <div v-for="day in weekdays" :key="day" class="dow">{{ day }}</div>
                 <button v-for="date in cells" :key="dateKey(date)" class="cell" :class="cellClasses(date)" :aria-label="`${date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${daySummary(dateKey(date)).yes} available, ${daySummary(dateKey(date)).submitted} responded`" @pointerdown.prevent="paintStart(date)" @pointerenter="paintMove(date)" @click="selectDay(date)">
+                    <span class="weekday-label">{{ date.toLocaleDateString('en-GB', { weekday: 'long' }) }}</span>
                     <span class="n">{{ date.getDate() }}</span>
                     <span class="cnt">{{ daySummary(dateKey(date)).yes }}/{{ daySummary(dateKey(date)).submitted }}</span>
                     <span v-if="consensusForDay(dateKey(date))" class="consensus-mark" :class="`consensus-${consensusForDay(dateKey(date))}`">{{ statusSymbol(consensusForDay(dateKey(date))) }}</span>
@@ -399,32 +395,42 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
             <div v-if="syncError" class="sync-error" role="alert">{{ syncError }}</div>
 
 
-                <section class="panel day-panel">
-                    <h2>{{ selectedTitle }}</h2>
-                    <div v-if="!selected" class="msg"></div>
-                    <template v-else>
-                        <div v-for="{ player, status } in statusesForDay(selected)" :key="player.id" class="row">
-                            <span class="chip detail-chip" :class="`chip-${status}`">{{ statusSymbol(status) }}</span>
-                            <span>{{ player.name }}<span v-if="player.id === me"> (you)</span></span>
-                            <span class="status-name">{{ status === 'none' ? 'No answer' : status === 'yes' ? 'Free' : status === 'maybe' ? 'Maybe' : 'Busy' }}</span>
-                        </div>
-                        <div v-for="event in selectedEvents" :key="event.id" class="event-editor">
-                            <input v-model="getEventEdit(event).title" type="text" :aria-label="`Event title: ${event.title}`" maxlength="160" />
-                            <select v-model="getEventEdit(event).color" :aria-label="`Colour for ${event.title}`">
-                                <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
-                            </select>
-                            <button class="btn" :disabled="eventSaving" @click="updateEvent(event)">Update</button>
-                            <button class="remove-btn" :disabled="eventSaving" @click="removeEvent(event)">Remove</button>
-                        </div>
-                        <div class="row event-row">
-                            <input v-model="newEventTitle" type="text" placeholder="Add event" aria-label="New event title" maxlength="160" @keydown.enter="saveEvent" />
-                            <select v-model="newEventColor" aria-label="New event colour">
-                                <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
-                            </select>
-                            <button class="btn" :disabled="eventSaving" @click="saveEvent">{{ eventSaving ? 'Saving…' : 'Add event' }}</button>
-                        </div>
-                    </template>
-                </section>
+                <div class="two">
+                    <section class="panel day-panel">
+                        <h2>{{ selectedTitle }}</h2>
+                        <div v-if="!selected" class="msg"></div>
+                        <template v-else>
+                            <div v-for="{ player, status } in statusesForDay(selected)" :key="player.id" class="row">
+                                <span class="chip detail-chip" :class="`chip-${status}`">{{ statusSymbol(status) }}</span>
+                                <span>{{ player.name }}<span v-if="player.id === me"> (you)</span></span>
+                                <span class="status-name">{{ status === 'none' ? 'No answer' : status === 'yes' ? 'Free' : status === 'maybe' ? 'Maybe' : 'Busy' }}</span>
+                            </div>
+                            <div v-for="event in selectedEvents" :key="event.id" class="event-editor">
+                                <input v-model="getEventEdit(event).title" type="text" :aria-label="`Event title: ${event.title}`" maxlength="160" />
+                                <select v-model="getEventEdit(event).color" :aria-label="`Colour for ${event.title}`">
+                                    <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
+                                </select>
+                                <button class="btn" :disabled="eventSaving" @click="updateEvent(event)">Update</button>
+                                <button class="remove-btn" :disabled="eventSaving" @click="removeEvent(event)">Remove</button>
+                            </div>
+                            <div class="row event-row">
+                                <input v-model="newEventTitle" type="text" placeholder="Add event" aria-label="New event title" maxlength="160" @keydown.enter="saveEvent" />
+                                <select v-model="newEventColor" aria-label="New event colour">
+                                    <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
+                                </select>
+                                <button class="btn" :disabled="eventSaving" @click="saveEvent">{{ eventSaving ? 'Saving…' : 'Add event' }}</button>
+                            </div>
+                        </template>
+                    </section>
+                    <section class="panel availability-panel">
+                        <h2>Fully available days</h2>
+                        <p class="msg">All available dates for {{ visiblePlayers.length }} selected {{ visiblePlayers.length === 1 ? 'user' : 'users' }} in the next 30 days.</p>
+                        <ul v-if="fullyAvailableDays.length" class="available-days">
+                            <li v-for="day in fullyAvailableDays" :key="day.key">{{ day.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }}</li>
+                        </ul>
+                        <p v-else class="msg">No fully available days found.</p>
+                    </section>
+                </div>
 
         </main>
     </AppLayout>
@@ -462,6 +468,7 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
 .nav button { min-width: 42px; font-size: 18px; }.nav button:last-child { font-size: 14px; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; touch-action: pan-y; user-select: none; }
 .dow { padding: 2px; color: var(--cal-muted); text-align: center; font-size: 12px; }
+.weekday-label { display: none; color: var(--cal-muted); font-size: 12px; }
 .cell { position: relative; min-width: 0; min-height: 84px; overflow: hidden; border: 2px solid var(--cal-line); border-radius: 10px; padding: 4px; background: var(--cal-card); color: var(--cal-ink); text-align: left; cursor: pointer; }
 .cell.outside { opacity: .4; }.cell.selected { border-color: var(--cal-accent); }.cell.today .n { border-radius: 6px; padding: 0 5px; background: var(--cal-accent); color: var(--cal-accent-foreground); }
 .cell.personal-yes { background: color-mix(in srgb, var(--cal-yes) 17%, var(--cal-card)); }.cell.personal-maybe { background: color-mix(in srgb, var(--cal-maybe) 20%, var(--cal-card)); }.cell.personal-no { background: color-mix(in srgb, var(--cal-no) 15%, var(--cal-card)); }
@@ -479,6 +486,9 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .panel { min-width: 0; margin-top: 2px; border: 2px solid var(--cal-line); border-radius: 12px; padding: 12px; background: var(--cal-card); }
 .panel h2 { margin: 0 0 8px; font-size: 16px; }.row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; }
+.availability-panel .msg { margin: 0 0 8px; }
+.available-days { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.available-days li { border-radius: 7px; padding: 7px 9px; background: color-mix(in srgb, var(--cal-yes) 12%, var(--cal-card)); color: var(--cal-ink); font-size: 13px; }
 .detail-chip { width: 22px; height: 22px; font-size: 12px; }.status-name { margin-left: auto; color: var(--cal-muted); font-size: 12px; }
 .event-row { margin-top: 8px; }.event-row input { flex: 1; }.panel input[type='text'], .panel select { min-width: 0; border: 2px solid var(--cal-line); border-radius: 8px; padding: 7px 9px; background: var(--cal-bg); color: var(--cal-ink); font: inherit; }
 .event-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cal-line); }.event-editor input { flex: 1; }
@@ -487,8 +497,31 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
 .msg { color: var(--cal-muted); font-size: 13px; }.suggestion { min-height: 38px; }
 .sync-error { margin: 0 0 10px; color: var(--cal-no); font-size: 13px; }
 @media (max-width: 640px) {
-    .gulag-calendar { padding: 12px 8px; }.two { grid-template-columns: 1fr; }.cell { min-height: 64px; padding: 3px; border-radius: 7px; }
-    .chip { width: 14px; height: 14px; font-size: 8px; }.chips { gap: 1px; }.cnt { top: auto; right: 3px; bottom: 3px; font-size: 9px; }
-    .ev { font-size: 9px; }.nav { justify-content: space-between; }.month-controls { justify-content: center; }.nav b { min-width: 140px; }.brush .invite { margin-left: 0; }
+    .gulag-calendar { padding: 12px 8px; }.two { grid-template-columns: 1fr; }
+    .brush button, .nav button { min-height: 44px; padding: 8px 10px; }
+    .nav { align-items: stretch; gap: 8px; }.member-filter { align-self: flex-end; }
+    .month-controls { justify-content: space-between; gap: 5px; }.nav b { min-width: 0; flex: 1; font-size: 14px; }
+    .view-toggle { flex: none; }.view-toggle button { min-height: 38px; padding: 5px 7px; }
+    .grid { gap: 2px; }.dow { padding: 2px 0; font-size: 10px; }
+    .cell { min-height: 72px; padding: 3px 2px; border-width: 1px; border-radius: 6px; }
+    .n { font-size: 12px; }.cnt { top: auto; right: 2px; bottom: 3px; font-size: 9px; }
+    .consensus-mark { top: 2px; right: 2px; width: 15px; height: 15px; font-size: 11px; }
+    .chips, .more-events { display: none; }
+    .ev { height: 4px; margin-top: 3px; padding: 0; border-radius: 3px; font-size: 0; }
+    .week-view { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x pan-y; padding-bottom: 6px; }
+    .week-view .dow { display: none; }
+    .week-view .cell { width: 82vw; min-width: 82vw; flex: 0 0 82vw; scroll-snap-align: start; }
+    .week-view .cell { min-height: 220px; padding: 10px; border-width: 2px; border-radius: 10px; }
+    .week-view .weekday-label { display: block; margin-bottom: 2px; }
+    .week-view .n { font-size: 18px; }.week-view .cnt { right: 10px; bottom: 10px; font-size: 12px; }
+    .week-view .consensus-mark { top: 9px; right: 10px; width: 22px; height: 22px; font-size: 15px; }
+    .week-view .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; padding-right: 30px; }
+    .week-view .chip { width: 28px; height: 28px; font-size: 12px; }
+    .week-view .ev { width: fit-content; max-width: 100%; height: auto; min-height: 24px; margin-top: 7px; padding: 3px 7px; font-size: 12px; }
+    .week-view .more-events { display: block; font-size: 11px; }
+    .panel { padding: 10px; }.event-editor, .event-row { align-items: stretch; }
+    .event-editor input, .event-row input { min-height: 42px; flex-basis: 100%; }
+    .event-editor select, .event-row select, .event-editor .btn, .event-editor .remove-btn, .event-row .btn { min-height: 42px; }
+    .status-name { font-size: 11px; }.brush .invite { margin-left: 0; }
 }
 </style>
