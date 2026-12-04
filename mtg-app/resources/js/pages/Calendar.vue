@@ -69,26 +69,21 @@ const cells = computed(() => {
 const selectedDate = computed(() => selected.value ? new Date(`${selected.value}T12:00:00`) : null);
 const selectedTitle = computed(() => selectedDate.value?.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) ?? 'Select a day');
 const selectedEvents = computed(() => selected.value ? eventsForDate(selected.value) : []);
-const bestDays = computed(() => {
+const fullyAvailableDays = computed(() => {
     const today = new Date();
     today.setHours(12, 0, 0, 0);
-    const suggestions: { key: string; date: Date; yes: number; maybe: number }[] = [];
-    for (let index = 0; index < 90; index++) {
+    const matches: { key: string; date: Date }[] = [];
+    for (let index = 0; index < 30; index++) {
         const date = new Date(today);
         date.setDate(today.getDate() + index);
         const key = dateKey(date);
         let yes = 0;
-        let maybe = 0;
-        let no = 0;
         visiblePlayers.value.forEach((player) => {
-            const status = statusFor(player.id, key);
-            if (status === 'yes') yes++;
-            if (status === 'maybe') maybe++;
-            if (status === 'no') no++;
+            if (statusFor(player.id, key) === 'yes') yes++;
         });
-        if (!no && yes > 0) suggestions.push({ key, date, yes, maybe });
+        if (visiblePlayers.value.length > 0 && yes === visiblePlayers.value.length) matches.push({ key, date });
     }
-    return suggestions.sort((a, b) => b.yes - a.yes || a.key.localeCompare(b.key)).slice(0, 6);
+    return matches;
 });
 
 function statusFor(userId: string, key: string): Status | 'none' {
@@ -400,32 +395,42 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
             <div v-if="syncError" class="sync-error" role="alert">{{ syncError }}</div>
 
 
-                <section class="panel day-panel">
-                    <h2>{{ selectedTitle }}</h2>
-                    <div v-if="!selected" class="msg"></div>
-                    <template v-else>
-                        <div v-for="{ player, status } in statusesForDay(selected)" :key="player.id" class="row">
-                            <span class="chip detail-chip" :class="`chip-${status}`">{{ statusSymbol(status) }}</span>
-                            <span>{{ player.name }}<span v-if="player.id === me"> (you)</span></span>
-                            <span class="status-name">{{ status === 'none' ? 'No answer' : status === 'yes' ? 'Free' : status === 'maybe' ? 'Maybe' : 'Busy' }}</span>
-                        </div>
-                        <div v-for="event in selectedEvents" :key="event.id" class="event-editor">
-                            <input v-model="getEventEdit(event).title" type="text" :aria-label="`Event title: ${event.title}`" maxlength="160" />
-                            <select v-model="getEventEdit(event).color" :aria-label="`Colour for ${event.title}`">
-                                <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
-                            </select>
-                            <button class="btn" :disabled="eventSaving" @click="updateEvent(event)">Update</button>
-                            <button class="remove-btn" :disabled="eventSaving" @click="removeEvent(event)">Remove</button>
-                        </div>
-                        <div class="row event-row">
-                            <input v-model="newEventTitle" type="text" placeholder="Add event" aria-label="New event title" maxlength="160" @keydown.enter="saveEvent" />
-                            <select v-model="newEventColor" aria-label="New event colour">
-                                <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
-                            </select>
-                            <button class="btn" :disabled="eventSaving" @click="saveEvent">{{ eventSaving ? 'Saving…' : 'Add event' }}</button>
-                        </div>
-                    </template>
-                </section>
+                <div class="two">
+                    <section class="panel day-panel">
+                        <h2>{{ selectedTitle }}</h2>
+                        <div v-if="!selected" class="msg"></div>
+                        <template v-else>
+                            <div v-for="{ player, status } in statusesForDay(selected)" :key="player.id" class="row">
+                                <span class="chip detail-chip" :class="`chip-${status}`">{{ statusSymbol(status) }}</span>
+                                <span>{{ player.name }}<span v-if="player.id === me"> (you)</span></span>
+                                <span class="status-name">{{ status === 'none' ? 'No answer' : status === 'yes' ? 'Free' : status === 'maybe' ? 'Maybe' : 'Busy' }}</span>
+                            </div>
+                            <div v-for="event in selectedEvents" :key="event.id" class="event-editor">
+                                <input v-model="getEventEdit(event).title" type="text" :aria-label="`Event title: ${event.title}`" maxlength="160" />
+                                <select v-model="getEventEdit(event).color" :aria-label="`Colour for ${event.title}`">
+                                    <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
+                                </select>
+                                <button class="btn" :disabled="eventSaving" @click="updateEvent(event)">Update</button>
+                                <button class="remove-btn" :disabled="eventSaving" @click="removeEvent(event)">Remove</button>
+                            </div>
+                            <div class="row event-row">
+                                <input v-model="newEventTitle" type="text" placeholder="Add event" aria-label="New event title" maxlength="160" @keydown.enter="saveEvent" />
+                                <select v-model="newEventColor" aria-label="New event colour">
+                                    <option value="violet">Event</option><option value="blue">D&amp;D</option><option value="green">Birthday</option><option value="amber">Other</option>
+                                </select>
+                                <button class="btn" :disabled="eventSaving" @click="saveEvent">{{ eventSaving ? 'Saving…' : 'Add event' }}</button>
+                            </div>
+                        </template>
+                    </section>
+                    <section class="panel availability-panel">
+                        <h2>Fully available days</h2>
+                        <p class="msg">All available dates for {{ visiblePlayers.length }} selected {{ visiblePlayers.length === 1 ? 'user' : 'users' }} in the next 30 days.</p>
+                        <ul v-if="fullyAvailableDays.length" class="available-days">
+                            <li v-for="day in fullyAvailableDays" :key="day.key">{{ day.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }}</li>
+                        </ul>
+                        <p v-else class="msg">No fully available days found.</p>
+                    </section>
+                </div>
 
         </main>
     </AppLayout>
@@ -481,6 +486,9 @@ const breadcrumbs = [{ title: 'Gulag calendar', href: '/tools/calendar' }];
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .panel { min-width: 0; margin-top: 2px; border: 2px solid var(--cal-line); border-radius: 12px; padding: 12px; background: var(--cal-card); }
 .panel h2 { margin: 0 0 8px; font-size: 16px; }.row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; }
+.availability-panel .msg { margin: 0 0 8px; }
+.available-days { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.available-days li { border-radius: 7px; padding: 7px 9px; background: color-mix(in srgb, var(--cal-yes) 12%, var(--cal-card)); color: var(--cal-ink); font-size: 13px; }
 .detail-chip { width: 22px; height: 22px; font-size: 12px; }.status-name { margin-left: auto; color: var(--cal-muted); font-size: 12px; }
 .event-row { margin-top: 8px; }.event-row input { flex: 1; }.panel input[type='text'], .panel select { min-width: 0; border: 2px solid var(--cal-line); border-radius: 8px; padding: 7px 9px; background: var(--cal-bg); color: var(--cal-ink); font: inherit; }
 .event-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cal-line); }.event-editor input { flex: 1; }
